@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>별 피하기</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; }
+  h1 { margin: 16px 0 4px; font-size: 22px; }
+  p { margin: 4px 0 12px; color: #aaa; font-size: 14px; }
+  canvas { background: #1c1c2b; border-radius: 8px; touch-action: none; }
+</style>
+</head>
+<body>
+<h1>별 피하기</h1>
+<p>← → 방향키(또는 마우스/터치)로 움직여 떨어지는 별을 피하세요. 스페이스로 시작/재시작.</p>
+<canvas id="c" width="400" height="500"></canvas>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+let player, stars, score, best = 0, running = false, over = false, keys = {}, spawnTimer, last;
+
+function reset() {
+  player = { x: W / 2, y: H - 40, r: 14, speed: 280 };
+  stars = []; score = 0; spawnTimer = 0; over = false;
+}
+
+function start() { reset(); running = true; last = performance.now(); requestAnimationFrame(loop); }
+
+function loop(t) {
+  const dt = Math.min((t - last) / 1000, 0.05); last = t;
+  update(dt); draw();
+  if (running) requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  if (keys.ArrowLeft) player.x -= player.speed * dt;
+  if (keys.ArrowRight) player.x += player.speed * dt;
+  player.x = Math.max(player.r, Math.min(W - player.r, player.x));
+
+  score += dt;
+  const level = 1 + score / 10;
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    stars.push({ x: Math.random() * W, y: -10, r: 8 + Math.random() * 8, v: (120 + Math.random() * 120) * level });
+    spawnTimer = 0.6 / level;
+  }
+  for (const s of stars) {
+    s.y += s.v * dt;
+    if (Math.hypot(s.x - player.x, s.y - player.y) < s.r + player.r - 3) {
+      running = false; over = true; best = Math.max(best, Math.floor(score));
+    }
+  }
+  stars = stars.filter(s => s.y < H + 20);
+}
+
+function drawStar(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? r / 2.2 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffd34d';
+  for (const s of stars) drawStar(s.x, s.y, s.r);
+  if (player) {
+    ctx.fillStyle = '#4dd2ff';
+    ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(`점수: ${Math.floor(score || 0)}   최고: ${best}`, 10, 24);
+  ctx.textAlign = 'center';
+  if (!running) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 28px sans-serif';
+    ctx.fillText(over ? '게임 오버!' : '별 피하기', W / 2, H / 2 - 20);
+    ctx.font = '16px sans-serif';
+    ctx.fillText('스페이스 또는 클릭으로 시작', W / 2, H / 2 + 16);
+  }
+}
+
+addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.code === 'Space') { e.preventDefault(); if (!running) start(); }
+});
+addEventListener('keyup', e => keys[e.key] = false);
+function pointer(e) {
+  const rect = cv.getBoundingClientRect();
+  if (running) player.x = (e.clientX - rect.left) * (W / rect.width);
+}
+cv.addEventListener('pointermove', pointer);
+cv.addEventListener('pointerdown', e => { if (!running) start(); else pointer(e); });
+
+reset(); draw();
+</script>
+</body>
+</html>
